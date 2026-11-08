@@ -1,0 +1,27 @@
+{
+  "model": "ridge",
+  "alpha": 1.0,
+  "horizon_h": 24,
+  "features": [
+    "lag1",
+    "lag2",
+    "lag24",
+    "roll6",
+    "roll24",
+    "hour",
+    "dow"
+  ],
+  "n_series": 328,
+  "trained_at_rows": 217,
+  "coef": [
+    0.2436,
+    0.0684,
+    0.2071,
+    0.0646,
+    -0.4643,
+    -11.7753,
+    2.6724
+  ],
+  "intercept": 350.2037,
+  "note": "runtime trains on-DB; this file documents feature spec"
+}
