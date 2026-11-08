@@ -1,6 +1,5 @@
-# 🦊 FinGET Squad — Autonomous Multi-Agent FinTech Dashboard
-
-A premier, Dribbble-quality AI FinTech dashboard built for hackathons and production presentations.
+# FinGET  — Powered By Ai.
+a Financial Graphical Expansive Toran.
 
 ## ✨ Features
 - **Dark Theme & Glassmorphism System**: Radial glow mesh, backdrop-filters, neon accents (purple `#7c3aed`, cyan `#06b6d4`, emerald `#10b981`, amber `#f59e0b`, crimson `#ef4444`).
