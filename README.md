@@ -215,3 +215,32 @@ The repository declares `pytest-asyncio` and uses `asyncio_mode = auto` in `back
 ## Current limitations
 
 This is a configured prototype. Runtime state and some security target state remain process-local until durable control-plane consolidation. The final consolidation must preserve local-agent permissions, quarantine behavior, encrypted audit policy, and BMODetector restrictions.
+
+# FinGET - Powered By Ai
+
+A Financial Graphical Expansive Toran.
+
+## Frontend Features
+
+- **Dark Theme & Glassmorphism System**: Radial glow mesh, backdrop filters, neon accents (purple `#7c3aed`, cyan `#06b6d4`, emerald `#10b981`, amber `#f59e0b`, crimson `#ef4444`).
+- **Autonomous Multi-Agent Mesh**: Real-time status for 6 specialized agents (Sales, Customer Intel, Payment Escrow, Financial Analyst, Strategy DAG Router, Security Gateway).
+- **Human Approval & Oversight Gate**: Interactive approval/rejection with risk score visualization (<50% green, 50-70% amber, >70% red) and pulsing alerts.
+- **Zero-Trust Security Gateway**: Intercepts prompt injections, RBAC access violation logs, and cryptographic audit ledger.
+- **Interactive Conversational Copilot**: Multi-agent chat interface with live streaming simulation.
+- **Data Visualizations**: Recharts area conversion curves, daily revenue bar volume, and settlement distribution donut chart.
+- **Fault-Tolerant & Offline-Ready**: Full high-fidelity mock data fallback and live heartbeat simulation if backend API or Socket.io relays are disconnected.
+
+## Frontend Quickstart
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+The dashboard runs on `http://localhost:5173`.
+
+### Demo Credentials
+
+- **Username**: `admin`
+- **Password**: `admin123`
