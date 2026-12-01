@@ -70,7 +70,7 @@ class AdvisorService:
         raise PermissionError(f"TOOL_NOT_ALLOWED:{name}")
 
     def handle_message(self, text: str) -> dict:
-        """Returns {reply, intent?, quote?, application_id?}. Deterministic scripted flow."""
+        """Return a guarded conversational reply while keeping finance decisions local."""
         s = get_settings()
         profile = _extract_profile(text)
         from app.guardrails.pii import redact
@@ -133,10 +133,14 @@ class AdvisorService:
 
         # 4. profile info without explicit ask → acknowledge captured slots
         if profile.get("activity") or profile.get("monthly_income") is not None:
-            return {"reply": ("Merci ! J'ai bien noté votre profil (simulation). "
-                              "Dites « oui » pour transmettre votre dossier au conseiller, "
-                              "ou précisez le montant et la durée souhaités."),
-                    "intent": profile.get("intent") or "comparing"}
+            reply = self._conversational_reply(
+                text,
+                context=("The customer shared profile information. Acknowledge only what was "
+                         "provided and ask one useful next question about amount or term."),
+                fallback=("Merci ! J'ai bien noté votre profil (simulation). "
+                          "Quel montant souhaitez-vous et sur quelle durée ?"),
+            )
+            return {"reply": reply, "intent": profile.get("intent") or "comparing"}
 
         # 5. walking away
         if profile.get("intent") == "walking_away":
@@ -148,10 +152,36 @@ class AdvisorService:
         prods = tool_list_products(self.db)
         lines = [f"- {p['name_fr']} ({p['id']}) : {p['min_amount']}–{p['max_amount']} TND, "
                  f"{p['min_term']}–{p['max_term']} mois, TAEG {p['apr']*100:.0f} %" for p in prods]
-        reply = ("Bonjour ! Je suis votre conseiller micro-crédit (simulation). "
-                 "Nos produits :\n" + "\n".join(lines) +
-                 "\nQuel montant souhaitez-vous, sur quelle durée (mois) ?")
+        reply = self._conversational_reply(
+            text,
+            context=("The customer has not provided enough information for a quote. Explain the "
+                     "available products briefly and ask what they are trying to finance."),
+            fallback=("Bonjour ! Je suis votre conseiller micro-crédit (simulation). "
+                      "Nos produits :\n" + "\n".join(lines) +
+                      "\nQuel montant souhaitez-vous, sur quelle durée (mois) ?"),
+        )
         return {"reply": reply, "intent": profile.get("intent") or "browsing"}
+
+    def _conversational_reply(self, text: str, context: str, fallback: str) -> str:
+        """Use the configured language provider without granting it financial authority."""
+        if self.llm.name != "openrouter":
+            return fallback
+
+        system = (
+            "Tu es le conseiller conversationnel de FinGET, une simulation de micro-crédit. "
+            "Réponds en français, avec un ton naturel et concis. "
+            "Tu peux clarifier le besoin, reformuler et poser une question. "
+            "Ne crée jamais de taux, montant, mensualité, décision d'éligibilité ou promesse "
+            "qui ne figure pas dans le contexte. Les devis et décisions sont calculés localement. "
+            f"Contexte: {context}"
+        )
+        try:
+            reply = self.llm.chat(system, [{"role": "user", "content": text}]).strip()
+            if reply and reply not in {"SUBMIT_APPLICATION", "WALK_AWAY"}:
+                return reply
+        except Exception:
+            pass
+        return fallback
 
 
 def _pick_product(amount: int, term: int) -> str:

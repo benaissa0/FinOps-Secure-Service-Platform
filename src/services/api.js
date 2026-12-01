@@ -1,12 +1,43 @@
 import axios from 'axios';
 
+const liveApiEnabled = import.meta.env.VITE_DEMO_MODE !== 'true';
+const operatorToken = import.meta.env.VITE_OPERATOR_TOKEN || 'operator-demo-token';
+const adminToken = import.meta.env.VITE_ADMIN_TOKEN || 'admin-demo-token';
+
 const api = axios.create({
-  baseURL: 'http://localhost:8000',
+  baseURL: import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000',
   timeout: 5000,
   headers: {
     'Content-Type': 'application/json',
   },
 });
+
+api.interceptors.request.use((config) => {
+  if (!config.headers.Authorization) {
+    config.headers.Authorization = `Bearer ${operatorToken}`;
+  }
+  return config;
+});
+
+const chatSessions = new Map();
+
+const getChatSession = async (customerId) => {
+  const cached = chatSessions.get(customerId);
+  if (cached) return cached;
+
+  const response = await api.post('/api/sessions', {
+    channel: 'chat',
+    locale: 'fr',
+    consent: true,
+    customer_ref: customerId,
+  });
+  const session = {
+    id: response.data.session_id,
+    token: response.data.session_token,
+  };
+  chatSessions.set(customerId, session);
+  return session;
+};
 
 // Comprehensive high-fidelity mock data fallback
 export const MOCK_KPIS = {
@@ -311,64 +342,89 @@ export const MOCK_INTERACTIONS = [
 
 // API Methods with graceful fallback to MOCK data
 export const getKPIs = async () => {
-  try {
-    const res = await api.get('/api/kpis');
-    return res.data;
-  } catch (err) {
-    return MOCK_KPIS;
-  }
+  if (!liveApiEnabled) return MOCK_KPIS;
+  const res = await api.get('/api/kpis');
+  const data = res.data;
+  return {
+    totalInteractions: data.interactions || 0,
+    interactionsTrend: 0,
+    conversionRate: (data.conversion_rate || 0) * 100,
+    conversionTrend: 0,
+    simulatedRevenue: data.revenue_simulated_tnd?.total || 0,
+    revenueTrend: 0,
+    satisfactionScore: (data.satisfaction?.avg_sentiment || 0) * 100,
+    satisfactionTrend: 0,
+    securityAlertsCount: data.security?.alerts_total || 0,
+    pendingApprovalsCount: data.funnel?.approved - data.funnel?.paid || 0,
+  };
 };
 
 export const getPayments = async () => {
-  try {
-    const res = await api.get('/api/payments');
-    return res.data;
-  } catch (err) {
-    return MOCK_PAYMENTS;
-  }
+  if (!liveApiEnabled) return MOCK_PAYMENTS;
+  const res = await api.get('/api/payments');
+  return res.data;
 };
 
 export const getAlerts = async () => {
-  try {
-    const res = await api.get('/api/alerts');
-    return res.data;
-  } catch (err) {
-    return MOCK_ALERTS;
-  }
+  if (!liveApiEnabled) return MOCK_ALERTS;
+  const res = await api.get('/api/admin/incidents', {
+    headers: { Authorization: `Bearer ${adminToken}` },
+  });
+  return (res.data.incidents || []).map((incident) => ({
+    id: incident.id,
+    severity: incident.severity || 'Medium',
+    type: incident.detector || 'Security incident',
+    title: incident.detector || 'Security incident',
+    description: incident.reason || incident.message || 'Incident recorded by the security control plane.',
+    source: incident.source || incident.session_id || 'Backend security control plane',
+    timestamp: incident.opened_at || incident.created_at || 'Recently',
+    resolved: incident.status === 'resolved' || incident.status === 'released',
+  }));
 };
 
 export const getHumanQueue = async () => {
-  try {
-    const res = await api.get('/api/human-queue');
-    return res.data;
-  } catch (err) {
-    return MOCK_HUMAN_QUEUE;
-  }
+  if (!liveApiEnabled) return MOCK_HUMAN_QUEUE;
+  const res = await api.get('/api/hitl/pending');
+  return (res.data.gates || []).map((gate) => {
+    const summary = gate.summary || {};
+    return {
+      id: gate.gate_id,
+      gateId: gate.gate_id,
+      paymentId: gate.gate_id,
+      customer: summary.customer_ref || summary.customer || gate.session_id,
+      amount: Number(summary.amount || summary.amount_tnd || 0),
+      riskScore: Number(summary.risk_score || 0),
+      reason: (gate.reasons || []).join(', ') || 'Human review required by policy',
+      timestamp: gate.deadline_ts || 'Pending',
+      location: summary.location || '',
+    };
+  });
 };
 
 export const approvePayment = async (id) => {
-  try {
-    const res = await api.post(`/api/payments/${id}/approve`);
-    return res.data;
-  } catch (err) {
-    return { success: true, message: `Payment ${id} approved successfully by human operator`, id };
-  }
+  if (!liveApiEnabled) return { success: true, id };
+  const res = await api.post(`/api/hitl/${id}/verdict`, { approved: true, reason: 'Approved by operator' });
+  return res.data;
 };
 
 export const rejectPayment = async (id) => {
-  try {
-    const res = await api.post(`/api/payments/${id}/reject`);
-    return res.data;
-  } catch (err) {
-    return { success: true, message: `Payment ${id} rejected and flagged to fraud unit`, id };
-  }
+  if (!liveApiEnabled) return { success: true, id };
+  const res = await api.post(`/api/hitl/${id}/verdict`, { approved: false, reason: 'Rejected by operator' });
+  return res.data;
 };
 
 export const sendMessage = async (customerId, message) => {
   try {
-    const res = await api.post('/api/chat', { customer_id: customerId, message });
+    const session = await getChatSession(customerId);
+    const res = await api.post(
+      `/api/sessions/${session.id}/messages`,
+      { text: message },
+      { headers: { Authorization: `Bearer ${session.token}` } },
+    );
     return res.data;
   } catch (err) {
+    if (liveApiEnabled) throw err;
+
     // Intelligent simulation for interactive chat
     const lower = message.toLowerCase();
     let reply = "I am orchestrating your request through FinGET Squad's multi-agent pipeline.";
@@ -400,15 +456,20 @@ export const sendMessage = async (customerId, message) => {
 };
 
 export const getAuditLog = async () => {
-  try {
-    const res = await api.get('/api/audit');
-    return res.data;
-  } catch (err) {
-    return MOCK_AUDIT_LOG;
-  }
+  if (!liveApiEnabled) return MOCK_AUDIT_LOG;
+  const res = await api.get('/api/events?limit=100');
+  return (res.data.events || []).map((event) => ({
+    id: event.id || `${event.type}-${event.ts}`,
+    timestamp: event.ts || event.created_at || 'Recently',
+    agent: event.type?.startsWith('security') ? 'Security Gateway' : 'Backend Control Plane',
+    action: event.type || 'event',
+    details: JSON.stringify(event.payload || {}),
+    status: event.type?.startsWith('security') ? 'ALERT' : 'SUCCESS',
+  }));
 };
 
 export const getInteractions = async () => {
+  if (!liveApiEnabled) return MOCK_INTERACTIONS;
   try {
     const res = await api.get('/api/interactions');
     return res.data;
@@ -418,12 +479,9 @@ export const getInteractions = async () => {
 };
 
 export const getAgentStatus = async () => {
-  try {
-    const res = await api.get('/api/agents');
-    return res.data;
-  } catch (err) {
-    return MOCK_AGENTS;
-  }
+  if (!liveApiEnabled) return MOCK_AGENTS;
+  const res = await api.get('/api/agents');
+  return res.data;
 };
 
 export default api;

@@ -99,47 +99,47 @@ export default function DashboardPage({ socketData }) {
           <Grid item xs={12} sm={6} md={3}>
             <KpiCard
               title="Total Interactions"
-              value={kpis?.totalInteractions || 14820}
+              value={kpis?.totalInteractions ?? 0}
               icon={ForumIcon}
               color="#7c3aed"
               trend="up"
-              trendValue={kpis?.interactionsTrend || 12.5}
+              trendValue={kpis?.interactionsTrend ?? 0}
             />
           </Grid>
 
           <Grid item xs={12} sm={6} md={3}>
             <KpiCard
               title="Conversion Rate"
-              value={kpis?.conversionRate || 68.4}
+              value={kpis?.conversionRate ?? 0}
               unit="%"
               icon={TrendingUpIcon}
               color="#06b6d4"
               trend="up"
-              trendValue={kpis?.conversionTrend || 4.2}
+              trendValue={kpis?.conversionTrend ?? 0}
             />
           </Grid>
 
           <Grid item xs={12} sm={6} md={3}>
             <KpiCard
               title="Simulated Revenue"
-              value={kpis?.simulatedRevenue || 428950}
+              value={kpis?.simulatedRevenue ?? 0}
               unit="$"
               icon={MonetizationOnIcon}
               color="#10b981"
               trend="up"
-              trendValue={kpis?.revenueTrend || 18.7}
+              trendValue={kpis?.revenueTrend ?? 0}
             />
           </Grid>
 
           <Grid item xs={12} sm={6} md={3}>
             <KpiCard
               title="Satisfaction Score"
-              value={kpis?.satisfactionScore || 94.8}
+              value={kpis?.satisfactionScore ?? 0}
               unit="%"
               icon={MoodIcon}
               color="#a78bfa"
               trend="up"
-              trendValue={kpis?.satisfactionTrend || 1.6}
+              trendValue={kpis?.satisfactionTrend ?? 0}
             />
           </Grid>
         </Grid>
@@ -190,7 +190,7 @@ export default function DashboardPage({ socketData }) {
       <Fade in timeout={1100}>
         <Grid container spacing={2.5}>
           <Grid item xs={12} md={6}>
-            <RevenueChart totalRevenue={kpis?.simulatedRevenue || 428950} />
+            <RevenueChart totalRevenue={kpis?.simulatedRevenue ?? 0} />
           </Grid>
           <Grid item xs={12} md={6}>
             <PaymentTracker payments={payments} />

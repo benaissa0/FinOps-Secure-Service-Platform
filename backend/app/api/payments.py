@@ -73,6 +73,30 @@ def kpis(authorization: str | None = Header(default=None), db: OrmSession = Depe
     return compute_kpis(db, audit_head=head)
 
 
+@router.get("/payments")
+def payments(authorization: str | None = Header(default=None),
+             db: OrmSession = Depends(get_db)):
+    _operator_auth(authorization)
+    from sqlalchemy import select
+    from app.db.models import LoanRow, PaymentRow, Session
+
+    rows = db.execute(select(PaymentRow).order_by(PaymentRow.created_at.desc())).scalars().all()
+    loans = {row.application_id: row for row in db.execute(select(LoanRow)).scalars().all()}
+    sessions = {row.id: row for row in db.execute(select(Session)).scalars().all()}
+    return [
+        {
+            "id": row.application_id,
+            "customer": sessions.get(row.session_id).customer_ref if sessions.get(row.session_id) else row.session_id,
+            "amount": loans.get(row.application_id).amount if loans.get(row.application_id) else 0,
+            "status": row.status.title(),
+            "riskScore": 0,
+            "reason": "Backend payment record",
+            "timestamp": row.created_at.isoformat() if row.created_at else "",
+        }
+        for row in rows
+    ]
+
+
 @router.get("/forecast")
 def forecast(authorization: str | None = Header(default=None), db: OrmSession = Depends(get_db)):
     _operator_auth(authorization)

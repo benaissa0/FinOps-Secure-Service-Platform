@@ -27,10 +27,10 @@ export default function PaymentTracker({ payments = [] }) {
   });
 
   const chartData = [
-    { name: 'Success', value: counts.Success || 24, color: '#10b981' },
-    { name: 'Pending', value: counts.Pending || 5, color: '#f59e0b' },
-    { name: 'Failed', value: counts.Failed || 2, color: '#ef4444' },
-    { name: 'Blocked', value: counts.Blocked || 3, color: '#991b1b' },
+    { name: 'Success', value: counts.Success, color: '#10b981' },
+    { name: 'Pending', value: counts.Pending, color: '#f59e0b' },
+    { name: 'Failed', value: counts.Failed, color: '#ef4444' },
+    { name: 'Blocked', value: counts.Blocked, color: '#991b1b' },
   ];
 
   const totalPayments = chartData.reduce((acc, curr) => acc + curr.value, 0);
